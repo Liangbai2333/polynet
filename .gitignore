@@ -1,0 +1,12 @@
+# Local working files
+/.coord/
+
+# Build output
+/bin/
+/dist/
+
+# IDE settings
+/.idea/
+
+# macOS
+.DS_Store

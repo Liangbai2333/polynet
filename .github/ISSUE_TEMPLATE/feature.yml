@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Chinese are both fine. 中文、英文都可以。
+        The [roadmap](https://github.com/Liangbai2333/polynet/blob/main/docs/roadmap.md) lists what is already planned.
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: Describe the situation, including which networks you use.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Polynet help?

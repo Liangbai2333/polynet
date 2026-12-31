@@ -1,0 +1,53 @@
+system/io.github.liangbai2333.polynet = {
+	active count = 0
+	path = /Library/LaunchDaemons/io.github.liangbai2333.polynet.plist
+	type = LaunchDaemon
+	state = spawn scheduled
+
+	program = /Library/PrivilegedHelperTools/polynet
+	arguments = {
+		/Library/PrivilegedHelperTools/polynet
+		daemon
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => io.github.liangbai2333.polynet
+	}
+
+	domain = system
+	minimum runtime = 10
+	exit timeout = 20
+	runs = 3
+	last exit code = 1
+
+	resource coalition = {
+		ID = 567
+		type = resource
+		state = active
+		active count = 1
+		name = io.github.liangbai2333.polynet
+	}
+
+	jetsam coalition = {
+		ID = 568
+		type = jetsam
+		state = active
+		active count = 1
+		name = io.github.liangbai2333.polynet
+	}
+
+	spawn type = interactive (4)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+
+	properties = keepalive | inferred program | system service | managed LWCR | has LWCR | tle system
+}

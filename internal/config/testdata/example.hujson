@@ -1,0 +1,28 @@
+// The example in docs/architecture.md ("Configuration example"), with trailing commas.
+{
+  "operators": ["alice"],           // Standard accounts allowed to manage Polynet (ADR-025)
+  "fakeipRange": "198.19.0.0/18",   // Optional. This is the default. A change requires a daemon restart
+  "networks": [
+    {
+      "name": "home",               // DNS suffix, as in <host>.home
+      "inbound": true,              // Allow peers on this network to connect to the host. Optional, defaults to false
+      "tailscale": {
+        "controlUrl": "",           // Empty for Tailscale. For Headscale, the server URL
+        "hostname": "",             // Empty to use the computer's hostname
+        "acceptRoutes": true,       // Accept subnets advertised by peers. Optional, defaults to true
+      },
+    },
+    {
+      "name": "lab",
+      "easytier": {
+        "networkName": "lab",
+        "networkSecret": "…",
+        "peers": ["tcp://node.example.com:11010",],
+        "ipv4": "10.144.144.5/24",  // The host's address and prefix length on this network
+        "hostname": "",             // Empty to use the computer's hostname
+        "acceptRoutes": true,       // Accept subnets advertised by members. Optional, defaults to true
+        "publicRoutes": ["203.0.113.0/24",],  // Additional prefixes members may use. Usually omitted (ADR-031)
+      },
+    },
+  ],
+}

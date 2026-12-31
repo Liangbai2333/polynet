@@ -1,0 +1,7 @@
+{
+  "name": "PolynetApp",
+  "identifier": "io.github.liangbai2333.polynet",
+  "author": "Polynet",
+  "version": "0.0.0",
+  "windows": { "icon": "../../assets/icon/AppIcon.ico", "displayName": "Polynet" }
+}

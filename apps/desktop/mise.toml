@@ -1,0 +1,39 @@
+# Tasks of the app for Windows. They need no Windows: run them in this directory
+# on a Mac or on Linux.
+
+[tasks.gen]
+description = "Generate the texts from apps/locales"
+run = "python3 ../locales/generate.py"
+
+[tasks.sample]
+description = "Run the app on this computer with a made-up service"
+run = "go run . -sample"
+
+[tasks.test]
+description = "Run the tests of the app"
+run = "go test ./..."
+
+[tasks.snapshots]
+description = "Draw every screen into snapshots/, in both languages, light and dark"
+run = 'go test ./internal/view -run TestScreens -args -snapshots "$PWD/snapshots"'
+
+[tasks.check]
+description = "Everything that is checked for the app"
+run = [
+  'out=$(gofmt -l .); if [ -n "$out" ]; then echo "gofmt needed:"; echo "$out"; exit 1; fi',
+  "python3 ../locales/generate.py --check",
+  "go mod tidy -diff",
+  "python3 -B ../../scripts/licenses.py --check windows",
+  "GOOS=windows GOARCH=amd64 go vet ./...",
+  "GOOS=windows GOARCH=arm64 go vet ./...",
+  "GOOS=windows GOARCH=amd64 staticcheck ./...",
+  "go tool mygo vet",
+  # The pictures of each language in a process of its own: a program of MyGo shows
+  # one language at a time.
+  "go test ./internal/view -run 'TestScreens/en' & en=$!; go test ./internal/view -run 'TestScreens/zh-Hans' && wait $en",
+  "go test -race -short ./...",
+]
+
+[tasks.app]
+description = "Build the installers of Polynet for Windows into dist/, for x64 and ARM; needs makensis"
+run = ["installer/build.sh amd64", "installer/build.sh arm64"]

@@ -1,0 +1,523 @@
+// The local API between the Polynet daemon and its clients: the polynet CLI
+// and, later, the GUIs (docs/decisions.md ADR-024).
+//
+// Field numbers are never changed or reused. Until the first public release
+// the API may change freely; after it, CI runs `buf breaking`.
+
+syntax = "proto3";
+
+package polynet.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/liangbai2333/polynet/internal/gen/polynet/v1;polynetv1";
+
+// Every call requires a caller that is root, an admin, or a configured
+// operator (ADR-025). Others get PermissionDenied with a permission_denied
+// problem.
+//
+// Failed calls return a Connect error code with one or more Problem messages
+// as error details.
+//
+// If the configuration file is not valid when the daemon starts, it waits until
+// it is. Meanwhile every call returns FailedPrecondition with the invalid_config
+// problems of the file. Operators get PermissionDenied then, because they are
+// listed in that file. A call that has wrong settings itself, or rereads a file
+// that is not valid, returns InvalidArgument with invalid_config problems.
+service PolynetService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+
+  // Sends the full status at once, then again after every change, until the
+  // client disconnects. Changes are coalesced: a slow client gets the latest
+  // status, not every step.
+  rpc WatchStatus(WatchStatusRequest) returns (stream WatchStatusResponse);
+
+  // Sends how many bytes went to and came from each network and each peer, at
+  // once and then every second, until the client disconnects. Each message is
+  // complete. Call it only while something shows it: the daemon has no timer
+  // for it otherwise.
+  rpc WatchTraffic(WatchTrafficRequest) returns (stream WatchTrafficResponse);
+
+  // Measures how long a packet to a peer and back takes. It waits a few seconds
+  // for an answer; that there is none is not an error.
+  rpc PingPeer(PingPeerRequest) returns (PingPeerResponse);
+
+  rpc AddNetwork(AddNetworkRequest) returns (AddNetworkResponse);
+
+  // Returns a network's settings in the configuration file, without its secret.
+  rpc GetNetworkConfig(GetNetworkConfigRequest) returns (GetNetworkConfigResponse);
+
+  // Replaces a network's settings in the configuration file and restarts the
+  // network if they are different. Other networks keep running. If a setting is
+  // invalid, nothing changes.
+  //
+  // A tailnet that gets another control server is another tailnet: the device
+  // is logged out of the old one first, and the new one needs a login.
+  rpc UpdateNetwork(UpdateNetworkRequest) returns (UpdateNetworkResponse);
+
+  rpc RemoveNetwork(RemoveNetworkRequest) returns (RemoveNetworkResponse);
+
+  // Starts a login and returns. An interactive login's URL appears in
+  // NetworkStatus.login_url.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+
+  // Lets a network's devices connect to this one, or refuses that. Changes the
+  // configuration file first. When it returns, new connections are let in or
+  // refused; those that are open stay open.
+  rpc SetInbound(SetInboundRequest) returns (SetInboundResponse);
+
+  // Pauses a network, or resumes it. Changes the configuration file first. A
+  // paused network is not connected, and other networks can have its addresses
+  // and DNS domains, but it keeps its name, its settings and its login. A
+  // network that is resumed connects by itself; its status says how far it is.
+  rpc SetPaused(SetPausedRequest) returns (SetPausedResponse);
+
+  // Rereads the configuration file and restarts only the networks whose
+  // settings changed.
+  rpc Reload(ReloadRequest) returns (ReloadResponse);
+
+  // Says which network a name or an address belongs to, and which address to
+  // use for it on this device. No destinations means that it has nothing to
+  // do with Polynet. Problems, for a name in a network whose devices are not
+  // known now: network_paused or network_not_connected.
+  rpc Resolve(ResolveRequest) returns (ResolveResponse);
+
+  // Sends recent log entries, then new ones as they are written if follow is
+  // set.
+  rpc ReadLogs(ReadLogsRequest) returns (stream ReadLogsResponse);
+
+  // Replaces the installed service with a later version, which the client
+  // sends: first its signature, then the program (ADR-041). The daemon refuses
+  // it before it reads the program if the signature is not from a key that it
+  // knows, or if the version is not later than its own.
+  //
+  // It returns once the whole program is there and its installation has begun.
+  // That stops the daemon, so the connection can also end before the answer
+  // comes. After that, wait until the daemon answers with the new version, or
+  // until failed_update names it; the installation takes up to 100 seconds.
+  //
+  // Problems: update_untrusted, update_not_newer, service_busy, and
+  // other_daemon if this daemon is not the installed service.
+  rpc UpdateDaemon(stream UpdateDaemonRequest) returns (UpdateDaemonResponse);
+}
+
+// The full state of the daemon. GetStatus and WatchStatus send the same
+// message; clients replace what they show with each one.
+message Status {
+  Daemon daemon = 1;
+  repeated NetworkStatus networks = 2; // in configuration order
+  Forwarding forwarding = 3;
+  // Whether this device has no network connection at all. The networks'
+  // states mean little then, and they have no cannot_connect problem. Always
+  // false if the daemon does not forward packets.
+  bool offline = 4;
+}
+
+message Daemon {
+  string version = 1;
+  google.protobuf.Timestamp started_at = 2;
+  // The last UpdateDaemon that began, if it did not work and no version that is
+  // as late runs. It stays after a restart, so that clients do not try the same
+  // version again and again: every time, the networks are away for a while.
+  FailedUpdate failed_update = 3;
+}
+
+message FailedUpdate {
+  string version = 1; // the one that should have been installed
+  // What the installation said, as in ServiceResult. Empty if it was
+  // interrupted, for example because the computer was turned off.
+  repeated Problem problems = 2;
+  string detail = 3;
+}
+
+// The local TUN and the routes to it.
+message Forwarding {
+  // False if the daemon runs without root: it joins networks but forwards no
+  // packets, and the fields below are empty.
+  bool enabled = 1;
+  string interface = 2; // "utun7"
+  string address = 3; // this device's address on the interface
+  // Packets from this device that belong to no network, by reason.
+  map<string, uint64> dropped = 4;
+  repeated Problem problems = 5;
+  // The domains that the system asks Polynet about, sorted: "home",
+  // "tail1234.ts.net".
+  repeated string dns_domains = 6;
+  // Where Polynet answers the system's queries for names in dns_domains:
+  // "127.0.0.1:15353". Empty if it does not.
+  string dns_server = 7;
+}
+
+message NetworkStatus {
+  string name = 1;
+  NetworkKind kind = 2;
+  NetworkState state = 3;
+  // Set while an interactive login waits for the user.
+  string login_url = 4;
+  // Current problems in any state; a failed network has at least one. A tailnet
+  // that has lost its servers stays connected, with a cannot_connect problem.
+  repeated Problem problems = 5;
+  Self self = 6;
+  repeated Peer peers = 7; // sorted by name
+  // Unset if packets are not forwarded to and from the network.
+  Packets packets = 8;
+  // The addresses that are different on this device, because an earlier
+  // network or the LAN has the same ones.
+  repeated Mapping mappings = 9;
+  // Whether the network's devices may connect to this one.
+  bool inbound = 10;
+  // Whether the network is paused. Its state is NETWORK_STATE_STOPPED then.
+  bool paused = 11;
+  // Tailnets only. Unset as long as it is not known, such as before the login.
+  MagicDNS magic_dns = 12;
+}
+
+// Whether a tailnet's peers have names in a domain of the tailnet, besides
+// those in Polynet.
+message MagicDNS {
+  bool enabled = 1;
+  string suffix = 2; // "tail1234.ts.net"
+}
+
+// A range of a network's addresses and the one that stands for it on this
+// device, because something that comes first has some of the same addresses. The
+// host bits stay the same.
+message Mapping {
+  string remote = 1; // "10.0.5.0/24" or, for one peer, "100.64.0.1/32"
+  // "198.19.63.0/24". Empty if there is no room: the range cannot be reached.
+  string local = 2;
+  // What has some of the same addresses: the LAN that this device is in,
+  // networks that come earlier in the configuration, in that order, or both.
+  bool lan = 3;
+  repeated string networks = 4;
+}
+
+// Packets since the network started. WatchStatus does not send a new status
+// only because these changed. See WatchTraffic for bytes.
+message Packets {
+  uint64 sent = 1;
+  uint64 received = 2;
+  map<string, uint64> dropped = 3; // by reason
+}
+
+enum NetworkKind {
+  NETWORK_KIND_UNSPECIFIED = 0;
+  NETWORK_KIND_TAILSCALE = 1;
+  NETWORK_KIND_EASYTIER = 2;
+}
+
+enum NetworkState {
+  NETWORK_STATE_UNSPECIFIED = 0;
+  NETWORK_STATE_STOPPED = 1; // paused, not started, or closed
+  NETWORK_STATE_STARTING = 2;
+  NETWORK_STATE_NEEDS_LOGIN = 3; // tailnets only
+  NETWORK_STATE_CONNECTING = 4;
+  NETWORK_STATE_CONNECTED = 5;
+  NETWORK_STATE_FAILED = 6; // problems says why
+}
+
+// This device in one network.
+message Self {
+  string name = 1;
+  repeated string addrs = 2; // "100.64.0.5"
+  bool short_name = 3; // see Peer.short_name
+}
+
+message Peer {
+  string id = 1; // stable within the network
+  string name = 2; // the <host> in <host>.<network>
+  repeated string addrs = 3;
+  repeated string routes = 4; // subnets the peer advertises, "10.0.0.0/24"
+  bool online = 5;
+  PeerPath path = 6;
+  // The addresses to use for the peer on this device, IPv4 only. Empty if it
+  // cannot be reached or packets are not forwarded.
+  repeated string local_addrs = 7;
+  // Ranges that the peer claims and that are not used, "203.0.113.0/24".
+  // EasyTier only; EasyTierConfig.public_routes allows them.
+  repeated string refused_routes = 8;
+  // The operating system as the peer reports it: "linux", "macOS", "windows",
+  // "iOS", "android". Empty if it is not known, as always in EasyTier networks.
+  string os = 9;
+  // Where on the internet or the LAN the peer is, if the path is direct:
+  // "203.0.113.5:41641", "[2001:db8::1]:41641", or "node.example.com:11010" for
+  // a node in EasyTierConfig.peers. Empty if it is not known.
+  string endpoint = 10;
+  // Set if the path is relayed and it is known by what.
+  Relay relay = 11;
+  // Whether the name alone, without the network's, leads to this peer from this
+  // device. If not, a device in another network has the name, or it is one that
+  // Polynet never answers, like "localhost".
+  bool short_name = 12;
+}
+
+// What passes on the packets to and from a peer that has no direct path.
+message Relay {
+  RelayKind kind = 1;
+  string code = 2; // the short name of a server's region: "tok"
+  // The region's name in English, "Tokyo", or the name of the device. Empty if
+  // it is not known.
+  string name = 3;
+}
+
+enum RelayKind {
+  RELAY_KIND_UNSPECIFIED = 0;
+  RELAY_KIND_SERVER = 1; // a DERP server; tailnets only
+  RELAY_KIND_PEER = 2; // another device in the network
+}
+
+enum PeerPath {
+  PEER_PATH_UNSPECIFIED = 0; // unknown
+  PEER_PATH_DIRECT = 1;
+  PEER_PATH_RELAYED = 2;
+}
+
+// A machine-readable problem. Clients choose the words; unknown codes are
+// shown with their code and parameters. Codes and their parameters are
+// listed in internal/problem.
+message Problem {
+  string code = 1; // "network_not_found"
+  map<string, string> params = 2; // {"network": "home"}
+}
+
+// A network's settings, as in the configuration file.
+message NetworkConfig {
+  string name = 1;
+  oneof kind {
+    TailscaleConfig tailscale = 2;
+    EasyTierConfig easytier = 3;
+  }
+  // Whether the network's devices may connect to this one.
+  bool inbound = 4;
+  // Whether the network stays disconnected; see SetPaused.
+  bool paused = 5;
+}
+
+message TailscaleConfig {
+  string control_url = 1; // empty for Tailscale's own
+  string hostname = 2; // empty for this device's name
+  // Whether to reach the subnets that peers advertise. Unset means yes.
+  optional bool accept_routes = 3;
+}
+
+message EasyTierConfig {
+  string network_name = 1;
+  string network_secret = 2; // only ever in requests; responses leave it empty
+  repeated string peers = 3; // "tcp://node.example.com:11010"
+  string ipv4 = 4; // "10.144.144.5/24"
+  string hostname = 5; // empty for this device's name
+  // Whether to reach the subnets that peers advertise. Unset means yes.
+  optional bool accept_routes = 6;
+  // Ranges that peers may have or advertise, "203.0.113.0/24", besides the
+  // network's own and 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16. Others are
+  // not used.
+  repeated string public_routes = 7;
+}
+
+// Bytes in the IP packets that this device sent and received.
+message Bytes {
+  uint64 sent = 1;
+  uint64 received = 2;
+}
+
+// What went to and came from one network since the daemon started. It goes on
+// when the network is paused, restarts or gets other settings. It starts at
+// zero again when the network is logged out, or removed and added.
+message NetworkTraffic {
+  string name = 1;
+  Bytes total = 2;
+  // The peers in NetworkStatus.peers that have any. What goes to a subnet
+  // counts for the peer that advertises it. Peers that are gone only count in
+  // total.
+  repeated PeerTraffic peers = 3;
+  // The last 60 minutes, oldest first. The last one is not over yet; see
+  // WatchTrafficResponse.minute.
+  repeated Bytes minutes = 4;
+}
+
+message PeerTraffic {
+  string id = 1; // Peer.id
+  Bytes total = 2;
+}
+
+message LogEntry {
+  google.protobuf.Timestamp time = 1;
+  string level = 2; // "DEBUG", "INFO", "WARN" or "ERROR"
+  string message = 3;
+  map<string, string> attrs = 4; // includes "network" where it applies
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  Status status = 1;
+}
+
+message WatchStatusRequest {}
+
+message WatchStatusResponse {
+  Status status = 1;
+}
+
+message WatchTrafficRequest {}
+
+message WatchTrafficResponse {
+  // How long the daemon has run, without the time that the device slept. A
+  // speed is the difference between two totals divided by the difference
+  // between these. If a total is smaller than before, there is none: the
+  // network was logged out. Both start again with the daemon.
+  google.protobuf.Duration elapsed = 1;
+  // When the last of NetworkTraffic.minutes began.
+  google.protobuf.Timestamp minute = 2;
+  // All networks, in configuration order. Empty if the daemon does not forward
+  // packets.
+  repeated NetworkTraffic networks = 3;
+}
+
+message PingPeerRequest {
+  string network = 1;
+  string peer_id = 2; // Peer.id
+}
+
+message PingPeerResponse {
+  // Unset if there was no answer, for example because the peer is offline or
+  // gone or the network is not connected.
+  google.protobuf.Duration latency = 1;
+}
+
+message GetNetworkConfigRequest {
+  string name = 1;
+}
+
+message GetNetworkConfigResponse {
+  NetworkConfig network = 1; // EasyTierConfig.network_secret is empty
+  // The name that this device has in the network if its hostname is empty.
+  string default_hostname = 2;
+}
+
+message UpdateNetworkRequest {
+  string name = 1; // which network; it cannot change
+  // All settings, not only those that change. The kind cannot change.
+  oneof kind {
+    TailscaleConfig tailscale = 2;
+    // An empty network_secret means that it stays as it is.
+    EasyTierConfig easytier = 3;
+  }
+}
+
+message UpdateNetworkResponse {}
+
+message AddNetworkRequest {
+  NetworkConfig network = 1;
+}
+
+message AddNetworkResponse {}
+
+message RemoveNetworkRequest {
+  string name = 1;
+}
+
+message RemoveNetworkResponse {}
+
+message LoginRequest {
+  string name = 1;
+  string auth_key = 2; // empty for an interactive login
+}
+
+message LoginResponse {}
+
+message LogoutRequest {
+  string name = 1;
+}
+
+message LogoutResponse {}
+
+message SetInboundRequest {
+  string name = 1;
+  bool inbound = 2;
+}
+
+message SetInboundResponse {}
+
+message SetPausedRequest {
+  string name = 1;
+  bool paused = 2;
+}
+
+message SetPausedResponse {}
+
+message ReloadRequest {}
+
+message ReloadResponse {}
+
+message ResolveRequest {
+  string query = 1; // "db.home", "db.tail1234.ts.net" or "100.64.0.1"
+}
+
+message ResolveResponse {
+  // Where the query leads from this device comes first. For an address, the
+  // peers with the same address in other networks follow.
+  repeated Destination destinations = 1;
+}
+
+message Destination {
+  string network = 1;
+  // The peer with the address, or the one that advertises its subnet. Empty
+  // if there is none.
+  string peer = 2;
+  string address = 3; // in the network
+  string local_address = 4; // on this device; empty if it cannot be reached
+}
+
+message ReadLogsRequest {
+  uint32 lines = 1; // how many recent entries to send first; 0 means 200
+  bool follow = 2;
+}
+
+message ReadLogsResponse {
+  repeated LogEntry entries = 1;
+}
+
+message UpdateDaemonRequest {
+  // The signature file of the program, polynet.sig. In the first message only.
+  bytes signature = 1;
+  // The next part of the program, up to 512 KiB.
+  bytes program = 2;
+}
+
+message UpdateDaemonResponse {}
+
+// ServiceResult is what 'polynet install', 'uninstall', 'start' and 'stop'
+// print with --json when they are done, on one line and with nothing on
+// standard error. They are commands rather than calls, because they need root
+// and the daemon cannot replace itself.
+message ServiceResult {
+  // Whether the command did what it is for. Its exit code is 0 if so.
+  bool ok = 1;
+  // Why not. Empty if ok. If the daemon was started but waits until its
+  // configuration file is valid, these are the invalid_config problems of that.
+  repeated Problem problems = 2;
+  // What did not work although the command did, for the user to know.
+  repeated Problem warnings = 3;
+  // The errors in English, for a bug report. Empty if ok.
+  string detail = 4;
+  // The service after the command, whether that worked or not. If a new
+  // version does not start, install puts the one before back: then this is
+  // RUNNING, with the old version. If there was none, it is NOT_INSTALLED.
+  ServiceState service = 5;
+  // The version that runs. Empty if none does, or if it waits until its
+  // configuration file is valid.
+  string version = 6;
+}
+
+enum ServiceState {
+  SERVICE_STATE_UNSPECIFIED = 0; // it could not be found out
+  SERVICE_STATE_NOT_INSTALLED = 1;
+  // Installed, but not running until the next start or boot.
+  SERVICE_STATE_STOPPED = 2;
+  SERVICE_STATE_RUNNING = 3;
+  // The daemon exits by itself, and the system starts it again and again.
+  SERVICE_STATE_FAILING = 4;
+}

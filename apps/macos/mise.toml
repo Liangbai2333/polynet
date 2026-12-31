@@ -1,0 +1,49 @@
+# Tasks of the macOS app. They need Xcode, so they are apart from the ones for
+# the Go code. Run them in this directory.
+
+[tasks.gen]
+description = "Generate the Swift API client and the localized strings"
+run = [
+  "swift build -c release --product protoc-gen-swift",
+  "swift build -c release --product protoc-gen-grpc-swift-2",
+  'PATH="$(swift build -c release --show-bin-path):$PATH" buf generate ../.. --template buf.gen.yaml -o .',
+  "python3 ../locales/generate.py",
+]
+
+[tasks.test]
+description = "Run the tests of the macOS app"
+run = "swift test"
+
+[tasks.licenses]
+description = "Check licenses/mac.txt, which the app shows; fetches the Swift packages that are not here yet"
+run = [
+  "xcodebuild -packageAuthorizationProvider netrc -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project Polynet.xcodeproj -scheme Polynet -derivedDataPath .build/xcode -quiet",
+  "python3 -B ../../scripts/licenses.py --check mac",
+]
+
+[tasks.snapshots]
+description = "Draw every screen into snapshots/, in both languages, light and dark"
+run = [
+  "swift build --product Snapshots",
+  '"$(swift build --show-bin-path)/Snapshots" -AppleLanguages "(zh-Hans)" snapshots/zh-Hans & "$(swift build --show-bin-path)/Snapshots" -AppleLanguages "(en)" snapshots/en & wait',
+]
+
+[tasks.polynet]
+description = "Build the polynet that goes into the app, for this architecture; with POLYNET_SIGNING_KEY, also its signature"
+run = [
+  "../../scripts/build.sh .build/polynet unsigned",
+  "codesign --force --sign - --identifier io.github.liangbai2333.polynet .build/polynet",
+  # Only now, because Apple's signature has changed the file. Not in Xcode, which
+  # has neither go nor the key.
+  'if [ -n "${POLYNET_SIGNING_KEY-}" ]; then cd ../.. && go run ./internal/update/sign program "$POLYNET_SIGNING_KEY" apps/macos/.build/polynet apps/macos/.build/polynet.sig; fi',
+]
+
+[tasks.app]
+description = "Build Polynet.app into .build/xcode/Build/Products/"
+depends = ["polynet"]
+run = "./build-app.sh Debug"
+
+[tasks.release]
+description = "The same without what is only for development. This app installs, updates and removes the service on the Mac it runs on. With POLYNET_SIGNING_KEY, updates take no password (scripts/build.sh). With POLYNET_VERSION and POLYNET_UPDATE_KEY, the app finds later versions of itself (build-app.sh)"
+depends = ["polynet"]
+run = ["./build-app.sh Release", "./check-release.sh"]

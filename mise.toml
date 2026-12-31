@@ -1,0 +1,52 @@
+# Tool versions and tasks (docs/decisions.md ADR-026).
+
+[tools]
+go = "1.27.4"
+staticcheck = "2026.2.2"
+buf = "1.76.0"
+protoc-gen-go = "1.36.12"
+protoc-gen-connect-go = "2.2.0"
+
+[tasks.gen]
+description = "Generate Go code from proto/ into internal/gen/"
+run = "buf generate"
+
+[tasks.build]
+description = "Build bin/polynet; with POLYNET_SIGNING_KEY, also its signature"
+run = "scripts/build.sh bin/polynet"
+
+[tasks.release]
+description = "Build the files of a release into dist/, from a tagged commit"
+run = "scripts/release.sh"
+
+[tasks.test]
+description = "Run the tests"
+run = "go test ./..."
+
+[tasks.breaking]
+description = "Check that the local API still works for the programs of the last release"
+run = '''
+tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null) || exit 0
+buf breaking --against "$(git rev-parse --path-format=absolute --git-common-dir)#tag=$tag"
+'''
+
+[tasks.check]
+description = "Everything CI checks"
+run = [
+  'out=$(gofmt -l .); if [ -n "$out" ]; then echo "gofmt needed:"; echo "$out"; exit 1; fi',
+  "go mod tidy -diff",
+  "python3 -B -m unittest discover -s scripts -p '*_test.py'",
+  "python3 -B scripts/licenses.py --check polynet",
+  "go vet ./...",
+  "GOOS=windows GOARCH=amd64 go vet ./...",
+  "GOOS=windows GOARCH=arm64 go vet ./...",
+  "staticcheck ./...",
+  "buf lint",
+  "buf format --diff --exit-code",
+  "mise run breaking",
+  'tmp=$(mktemp -d) && trap "rm -rf $tmp" EXIT && buf generate -o "$tmp" && diff -r "$tmp/internal/gen" internal/gen',
+  "go test -race ./...",
+  # Again without -race, which some of its tests cannot run with.
+  "go test ./internal/network/easytier",
+  "cd apps/desktop && mise run check",
+]

@@ -1,0 +1,58 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Chinese are both fine. 中文、英文都可以。
+
+        **This page is public.** Replace network names, device names, IP addresses and email addresses, and never include passwords, auth keys or login links.
+        **这个页面是公开的。** 请替换网络名、设备名、IP 地址和邮箱，不要贴出密码、auth key 和登录链接。
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: The output of `polynet version`, or the version shown in About Polynet
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - macOS 27
+        - macOS 26
+        - Windows 11 x64
+        - Windows 11 ARM64
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: networks
+    attributes:
+      label: Networks involved
+      options:
+        - label: Tailscale
+        - label: Headscale or another control server
+        - label: EasyTier
+  - type: input
+    id: other
+    attributes:
+      label: Other VPN or proxy software running at the same time
+      description: For example the official Tailscale client, mihomo or sing-box
+  - type: textarea
+    id: logs
+    attributes:
+      label: Status and log
+      description: |
+        The output of `polynet status`, and the part of the log around the time of the problem.
+        On macOS run `sudo polynet logs -n 500`. On Windows run `polynet logs -n 500` in a terminal opened with **Run as administrator**.
+      render: text

@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The tags, to compare the local API with the last release.
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.8
+      - run: mise run check
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.8
+          install_args: go
+      - run: go test ./...
+      - run: go test -short ./...
+        working-directory: apps/desktop
+      # The runner is a throwaway computer where jobs are administrators. One
+      # package at a time, because they change the same routes and DNS settings.
+      - name: System tests
+        run: go test -p 1 -count 1 -tags systest ./internal/files ./internal/osnet ./internal/winfirewall ./internal/network/easytier ./internal/service
+
+  mac-app:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      # The macOS SDK that the app is developed with.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.8
+      - run: mise run test
+        working-directory: apps/macos
+      - name: Generated files are up to date
+        run: mise run gen && git diff --exit-code
+        working-directory: apps/macos
+      - run: mise run release
+        working-directory: apps/macos
+      - run: mise run licenses
+        working-directory: apps/macos
