@@ -1425,7 +1425,9 @@ On 2026-12-31, Polynet itself was tested in a macOS 26.5.2 VM. Versions 0.1.0 an
 - Quitting the app closed the authorization dialog. After one byte had been added to the bundled `polynet`, the app refused to run it and did not ask for a password.
 - Opened from the disk image, the app ran from a read-only location and asked to be moved to Applications.
 
-The VM has a weaker system configuration than an ordinary Mac. On the same day, the update also worked on a physical Mac with macOS 27.0.1, for an app in Applications that had not been downloaded with a browser. The app was replaced two seconds after the download, the daemon was updated two seconds later without a password, and the tailnet was connected again after another six seconds. A browser download on a physical Mac and downloads from GitHub are still untested.
+The VM has a weaker system configuration than an ordinary Mac. On the same day, the update also worked on a physical Mac with macOS 27.0.1, for an app in Applications that had not been downloaded with a browser. The app was replaced two seconds after the download, the daemon was updated two seconds later without a password, and the tailnet was connected again after another six seconds.
+
+Later that day, 0.0.1 was published as a prerelease and downloaded from GitHub with Safari and Microsoft Edge in new VMs. Both installations worked. The Mac app contacted `github.com` and offered no update, because `releases/latest` skips prereleases. An update from GitHub and a browser download on a physical Mac are still untested.
 
 In a Windows 11 ARM VM, an installer built from a tagged commit asked about updates only after a network had been added, kept the answer after a restart and made one connection to `github.com` through the system proxy during a manual check.
 

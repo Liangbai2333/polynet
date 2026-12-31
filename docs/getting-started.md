@@ -67,7 +67,7 @@ Keep the old client installed until you've verified the new setup. You can switc
 
 ## First launch of a downloaded build
 
-Once the first release is available, download it only from [GitHub Releases](https://github.com/liangbai2333/polynet/releases). The prompts below apply to planned downloads and still need verification on other machines.
+Download Polynet only from [GitHub Releases](https://github.com/Liangbai2333/polynet/releases). The prompts below were recorded with version 0.0.1 on macOS 26.5 and Windows 11 in virtual machines. They may look different on your computer.
 
 ### macOS download
 
@@ -80,7 +80,9 @@ Once the first release is available, download it only from [GitHub Releases](htt
 ### Windows download
 
 1. Choose the installer with `x64` in its name for Intel or AMD processors, or `arm64` for ARM. Double-click it.
-2. The installer is unsigned. If you see **Windows protected your PC**, verify the download source, then choose **More info → Run anyway**.
+2. The installer is unsigned, so Windows warns about it. Verify the download source before you continue.
+   - If Microsoft Edge says that the file **isn't commonly downloaded**, point to it in the list of downloads and choose **… → Keep**. Then open the arrow beside **Delete** and choose **Keep anyway**.
+   - If you see **Windows protected your PC**, choose **More info → Run anyway**.
 3. Approve the administrator prompt, click **Install**, then open Polynet from the Start menu.
 
 Smart App Control may block installation entirely.

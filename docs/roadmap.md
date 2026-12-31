@@ -18,18 +18,18 @@ The project plans to distribute early builds without Apple Developer ID or Windo
 ## Before the public release
 
 - Run the GitHub Actions workflow, which covers macOS, Linux and Windows on x64 and ARM64, for the first time, and create the Homebrew tap repository.
-- Verify the [first-launch instructions](getting-started.md#first-launch-of-a-downloaded-build) with downloads on other machines. The documented prompts still need end-to-end testing.
+- Collect feedback on the trial builds 0.0.x from a small group of testers (ADR-048). The [first-launch instructions](getting-started.md#first-launch-of-a-downloaded-build) have only been checked in virtual machines.
 
 ### Before the Mac app is released
 
-- Download the app in a browser on a Mac other than the build machine. Verify the Gatekeeper prompt and the **Open Anyway** workflow.
+- Download the app in a browser on a physical Mac other than the build machine and go through the **Open Anyway** workflow.
 - Update an installed release to the next version from GitHub, on that same Mac (ADR-047).
 
 ### Before the Windows version is released
 
 - Complete the [hardware tests](#next).
 - Arrange an independent review of daemon access, filesystem permissions, installation and updates. This review is still outstanding.
-- Verify SmartScreen and the **Unknown publisher** elevation prompt. Smart App Control may block the unsigned installer entirely.
+- Check the installer on a PC with Smart App Control turned on, which may block it entirely.
 
 ## Whether to upload Tailscale logs
 

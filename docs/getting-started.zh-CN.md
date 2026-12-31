@@ -67,7 +67,7 @@ Polynet 需要为每个 tailnet 重新登录。在管理后台，本机会作为
 
 ## 下载版的首次启动
 
-首个版本发布后，请只从 [GitHub Releases](https://github.com/liangbai2333/polynet/releases) 下载。以下系统提示针对计划发布的安装包，尚未在其他电脑上验证。
+请只从 [GitHub Releases](https://github.com/Liangbai2333/polynet/releases) 下载 Polynet。以下系统提示是在 macOS 26.5 和 Windows 11 虚拟机中安装 0.0.1 时记录的，在你的电脑上可能略有不同。
 
 ### macOS 下载版
 
@@ -80,7 +80,9 @@ Polynet 需要为每个 tailnet 重新登录。在管理后台，本机会作为
 ### Windows 下载版
 
 1. Intel 或 AMD 处理器选文件名带 `x64` 的安装包，ARM 处理器选 `arm64`。双击打开。
-2. 安装包没有代码签名。若出现 **Windows 已保护你的电脑**，确认来源后点 **更多信息 → 仍要运行**。
+2. 安装包没有代码签名，Windows 会给出警告。请先确认下载来源，再继续。
+   - 若 Microsoft Edge 提示该文件不常被下载，在下载列表中将鼠标移到文件上，点 **… → 保留**，再点 **删除** 旁的箭头，选择 **仍然保留**（Keep anyway）。
+   - 若出现 **Windows 已保护你的电脑**，点 **更多信息 → 仍要运行**。
 3. 在管理员权限提示中选择 **是**，再点 **安装**。安装完成后，从开始菜单打开 Polynet。
 
 启用智能应用控制的电脑可能会直接阻止安装。
