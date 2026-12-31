@@ -320,7 +320,7 @@ func TestPrivateDirs(t *testing.T) {
 }
 
 func TestClearsCredentials(t *testing.T) {
-	const value = "tskey-auth-daemon-test-6b0f"
+	const value = "made-up-credential"
 	for _, name := range tsnetCredentials {
 		t.Setenv(name, value)
 	}
