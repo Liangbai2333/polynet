@@ -150,6 +150,13 @@ if [ -n "$draft" ]; then
 	step "The draft on GitHub"
 	prerelease=false
 	case $version in 0.0.*) prerelease=true ;; esac
-	gh release create "$tag" --repo "$repository" --draft --prerelease=$prerelease --verify-tag --title "Polynet $version" --notes "$notes" \
-		-- *.dmg *.exe *.tar.gz appcast.xml SHA256SUMS
+	gh release create "$tag" --repo "$repository" --draft --prerelease=$prerelease --verify-tag \
+		--title "Polynet $version" --notes "$notes"
+	# One at a time, because GitHub gives up on slow uploads.
+	for file in *.dmg *.exe *.tar.gz appcast.xml SHA256SUMS; do
+		for attempt in 1 2 3; do
+			gh release upload "$tag" "$file" --repo "$repository" --clobber && continue 2
+		done
+		fail "$file is not in the draft; upload it from dist/ with: gh release upload $tag $file --clobber"
+	done
 fi
