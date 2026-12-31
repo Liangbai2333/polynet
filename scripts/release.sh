@@ -44,10 +44,10 @@ tag=$(git describe --tags --exact-match --match 'v*' 2>/dev/null) || fail "the c
 version=${tag#v}
 [[ $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail "$tag is not a version like v0.1.0"
 [ -z "$(git status --porcelain)" ] || fail "there are changes or files that are not committed"
-notes=$(awk -v version="$version" '/^## / { found = $2 == version; next } found' CHANGELOG.md)
-[ -n "${notes//[[:space:]]/}" ] || fail "CHANGELOG.md says nothing about $version"
 repository=Liangbai2333/polynet
 if [ -n "$draft" ]; then
+	notes=$(awk -v version="$version" '/^## / { found = $2 == version; next } found' CHANGELOG.md)
+	[ -n "${notes//[[:space:]]/}" ] || fail "CHANGELOG.md says nothing about $version"
 	command -v gh >/dev/null || fail "gh is not installed"
 	remote=$(gh api "repos/$repository/commits/$tag" --jq .sha) || fail "$tag is not on GitHub"
 	[ "$remote" = "$(git rev-parse HEAD)" ] || fail "$tag on GitHub is another commit"
