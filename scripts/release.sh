@@ -9,7 +9,8 @@
 #
 # and polynet.rb, the formula for Homebrew, which is not a part of the release. With
 # --draft, it also makes a draft of the release on GitHub, for which the tag has to
-# be there. A person publishes the draft.
+# be there. A person publishes the draft. Versions 0.0.x are prereleases there, which
+# the apps do not offer as updates (docs/decisions.md ADR-048).
 #
 # The keys are in the keychain of whoever makes the releases, and macOS asks for its
 # password twice: for the signature of the service (docs/decisions.md ADR-041) and
@@ -147,6 +148,8 @@ ls -l
 
 if [ -n "$draft" ]; then
 	step "The draft on GitHub"
-	gh release create "$tag" --repo "$repository" --draft --verify-tag --title "Polynet $version" --notes "$notes" \
+	prerelease=false
+	case $version in 0.0.*) prerelease=true ;; esac
+	gh release create "$tag" --repo "$repository" --draft --prerelease=$prerelease --verify-tag --title "Polynet $version" --notes "$notes" \
 		-- *.dmg *.exe *.tar.gz appcast.xml SHA256SUMS
 fi

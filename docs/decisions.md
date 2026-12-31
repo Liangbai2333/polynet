@@ -1443,7 +1443,7 @@ A release has a version of three numbers and is built from a commit with the tag
 | New features, or changes to the configuration format, the commands or anything else that users have to act on | 0.2.0 |
 | The configuration format and the commands are stable, and the Windows permissions have been reviewed independently | 1.0.0 |
 
-- **No alpha or beta versions.** Versions below 1.0 already announce changes, and the project has too few users for a second channel. The release script and the apps accept only three numbers. If a channel is needed later, GitHub can mark a release as a prerelease, which `releases/latest` skips.
-- **0.0.x is for the trial before 0.1.0.** A small group receives these builds directly. They are signed with the release keys, so 0.1.0 reaches the group as an ordinary update. A trial build with the number 0.1.0 would hide the release from them.
+- **No alpha or beta versions.** Versions below 1.0 already announce changes, and the project has too few users for a second channel. The release script and the apps accept only three numbers.
+- **0.0.x is for the trial before 0.1.0.** These builds are prereleases on GitHub. The apps do not offer them as updates, because `releases/latest` skips prereleases. They are signed with the release keys, so 0.1.0 reaches the testers as an ordinary update. A trial build with the number 0.1.0 would hide the release from them.
 - **Other builds get their version from Go**, such as `v0.0.0-20261231100550-05b18bea6977`, with the time of the commit. After a release, Go counts from its tag, as in `v0.1.1-0.…`. These builds do not look for updates of the app (ADR-047).
 - **Versions only go up.** A downgrade of the daemon requires `--allow-older` (ADR-041), and the Windows installer rejects it (ADR-044).

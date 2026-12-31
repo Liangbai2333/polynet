@@ -829,7 +829,7 @@ At the repository root, `mise run release` builds all files of a release in `dis
 | `appcast.xml` | The signed description of the newest version that both apps read (ADR-047) |
 | `SHA256SUMS` | Checksums of the files above |
 
-The task also writes a Homebrew formula, `polynet.rb`. With `scripts/release.sh --draft` it creates a draft on GitHub with the matching section of `CHANGELOG.md` as release notes. A person publishes the draft. The release keys are described in ADR-047.
+The task also writes a Homebrew formula, `polynet.rb`. With `scripts/release.sh --draft` it creates a draft on GitHub with the matching section of `CHANGELOG.md` as release notes. Versions 0.0.x become prereleases (ADR-048). A person publishes the draft. The release keys are described in ADR-047.
 
 `licenses/` lists the third-party software in the CLI archive, the Windows installers and the Mac app with the license texts. Each artifact contains its list, and the apps open it from **About**. The files are generated.
 
